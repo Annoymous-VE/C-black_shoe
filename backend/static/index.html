@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lead Finder</title>
+<style>
+  :root { --bg:#f6f7f5; --card:#fff; --ink:#1d2321; --muted:#65706b; --line:#e2e6e3;
+          --accent:#17604a; --ok:#1f7a4d; --warn:#9a6700; --bad:#a33; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:1100px; margin:0 auto; padding:32px 20px 60px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:18px; }
+  form { display:flex; gap:12px; flex-wrap:wrap; align-items:end; }
+  label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
+  select, input { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; min-width:170px; background:#fff; color:var(--ink); }
+  input[type=number] { min-width:0; width:90px; }
+  button { font:inherit; padding:9px 18px; border:0; border-radius:6px; background:var(--accent); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.55; cursor:default; }
+  a.dl { margin-left:auto; color:var(--accent); font-size:14px; }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 16px; }
+  .stat b { display:block; font-size:24px; font-variant-numeric:tabular-nums; }
+  .stat span { color:var(--muted); font-size:13px; }
+  #log { font-size:13px; color:var(--muted); max-height:170px; overflow:auto; margin:0; padding-left:18px; }
+  #log li.skip { color:#8a918d; }
+  #log li.err { color:var(--bad); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:600; }
+  td.phone { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; }
+  .pill.ok { background:#e3f3ea; color:var(--ok); }
+  .pill.warn { background:#fbf0d9; color:var(--warn); }
+  .note { color:var(--muted); font-size:12px; display:block; }
+  .empty { color:var(--muted); text-align:center; padding:24px; }
+  h2 { font-size:15px; margin:0 0 10px; }
+  @media (max-width:700px){ .stats{grid-template-columns:repeat(2,1fr);} }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lead Finder</h1>
+  <p class="sub">Finds local trade businesses with a weak or missing website, checks their phone number, and adds only new ones to the lead sheet.</p>
+
+  <div class="card">
+    <form id="f">
+      <label>Trade <select id="trade"></select></label>
+      <label>City <input id="city" value="Orlando, FL" required></label>
+      <label>New leads wanted <input id="want" type="number" value="10" min="1" max="50"></label>
+      <button id="go">Find leads</button>
+      <a class="dl" href="/leads.csv">Download full lead sheet (CSV)</a>
+    </form>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b id="s-found">–</b><span>Businesses found</span></div>
+    <div class="stat"><b id="s-duplicates">–</b><span>Skipped: already in sheet</span></div>
+    <div class="stat"><b id="s-rejected">–</b><span>Not suitable</span></div>
+    <div class="stat"><b id="s-saved">–</b><span>New leads added</span></div>
+  </div>
+  <p></p>
+
+  <div class="card">
+    <h2>Progress</h2>
+    <ul id="log"><li>Pick a trade and city, then press “Find leads”.</li></ul>
+  </div>
+
+  <div class="card">
+    <h2>New leads from this run</h2>
+    <table>
+      <thead><tr><th>Business</th><th>City</th><th>Phone</th><th>Phone status</th><th>Website</th><th>Why chosen</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="empty">No leads yet</td></tr></tbody>
+    </table>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+fetch('/trades').then(r => r.json()).then(ts => {
+  $('trade').innerHTML = ts.map(t => `<option>${t}</option>`).join('');
+});
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtPhone = p => { const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(p); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : p; };
+function log(text, cls) {
+  const li = document.createElement('li'); li.textContent = text; if (cls) li.className = cls;
+  $('log').appendChild(li); $('log').scrollTop = 1e9;
+}
+function setStats(s) { for (const k of ['found','duplicates','rejected','saved']) $('s-' + k).textContent = s[k] ?? '–'; }
+
+$('f').addEventListener('submit', e => {
+  e.preventDefault();
+  $('go').disabled = true; $('log').innerHTML = ''; $('rows').innerHTML = '';
+  setStats({}); let saved = 0, rejected = 0;
+  const q = new URLSearchParams({ trade: $('trade').value, city: $('city').value, want: $('want').value });
+  const es = new EventSource('/run?' + q);
+  es.onmessage = m => {
+    const ev = JSON.parse(m.data);
+    if (ev.type === 'log') log(ev.msg);
+    else if (ev.type === 'skip') { log(`Skipped ${ev.name}: ${ev.why}`, 'skip'); $('s-rejected').textContent = ++rejected; }
+    else if (ev.type === 'lead') {
+      const r = ev.row, ok = r['Phone Status'].startsWith('Verified');
+      const [label, ...rest] = r['Phone Status'].split(' (');
+      const site = r.Website ? `<a href="${esc(r.Website)}" target="_blank" rel="noopener">${esc(r.Website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : '—';
+      $('rows').insertAdjacentHTML('beforeend', `<tr><td>${esc(r.Business)}</td><td>${esc(r.City)}</td>
+        <td class="phone">${esc(fmtPhone(r.Phone))}${r['Other Phone'] ? `<span class="note">other: ${esc(fmtPhone(r['Other Phone']))}</span>` : ''}</td>
+        <td><span class="pill ${ok ? 'ok' : 'warn'}">${esc(label.split(';')[0])}</span>${rest.length ? `<span class="note">${esc('(' + rest.join(' ('))}</span>` : ''}</td>
+        <td>${site}</td><td>${esc(r['Why Chosen'])}</td></tr>`);
+      $('s-saved').textContent = ++saved; log(`Added ${r.Business}`);
+    }
+    else if (ev.type === 'done') { setStats(ev.stats); log('Done.'); finish(); }
+    else if (ev.type === 'error') { log(ev.msg, 'err'); finish(); }
+  };
+  es.onerror = () => { log('Connection closed.', 'err'); finish(); };
+  function finish() {
+    es.close(); $('go').disabled = false;
+    if (!$('rows').children.length) $('rows').innerHTML = '<tr><td colspan="6" class="empty">No new leads this time</td></tr>';
+  }
+});
+</script>
+</body>
+</html>

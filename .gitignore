@@ -1,0 +1,38 @@
+# ---------- Secrets ----------
+# API keys live in .env; only the empty template (.env.example) is committed.
+.env
+.env.*
+!.env.example
+
+# ---------- Internal reference documents ----------
+Refernces/
+
+# ---------- Backend (Python) ----------
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Runtime data: lead sheet (business phone numbers), duplicate history,
+# search history and the downloaded map cache. Recreated automatically on run.
+backend/data/
+*.csv
+*.parquet
+
+# ---------- Frontend (React + Vite) ----------
+node_modules/
+dist/
+*.local
+.vite/
+
+# ---------- Logs ----------
+*.log
+npm-debug.log*
+
+# ---------- Editors / OS ----------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
