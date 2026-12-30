@@ -14,7 +14,12 @@ const fmtPhone = p => {
 }
 const shortUrl = u => (u || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
 
-async function getJSON(url) {
+// Backend address: empty when the UI is served by the backend itself (same origin),
+// or the backend's URL (VITE_API_URL) when the UI is deployed on its own.
+const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+
+async function getJSON(path) {
+  const url = API + path
   const r = await fetch(url)
   if (!r.ok) throw new Error(`${url}: ${r.status}`)
   return r.json()
@@ -54,7 +59,7 @@ export default function App() {
     setRunning(true); setError(''); setRows([]); setLog([]); setTab('run')
     setStats({ found: 0, duplicates: 0, rejected: 0, saved: 0 }); setStep(0)
     const q = new URLSearchParams({ trade, city, want })
-    const es = new EventSource(`/run?${q}`)
+    const es = new EventSource(`${API}/run?${q}`)
     esRef.current = es
     const addLog = (text, kind = '') => setLog(l => [...l, { text, kind }])
 
@@ -154,7 +159,7 @@ export default function App() {
         <button className={tab === 'run' ? 'on' : ''} onClick={() => setTab('run')}>This run <em>{rows.length}</em></button>
         <button className={tab === 'sheet' ? 'on' : ''} onClick={() => setTab('sheet')}>Lead sheet <em>{sheet.length}</em></button>
         <button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>Search history <em>{history.length}</em></button>
-        <a className="download" href="/leads.csv">Download sheet (CSV)</a>
+        <a className="download" href={`${API}/leads.csv`}>Download sheet (CSV)</a>
       </nav>
 
       <section className="card flush">

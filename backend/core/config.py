@@ -27,6 +27,10 @@ USE_TWILIO = os.getenv("USE_TWILIO", "false").lower() == "true"
 TWILIO_SID = os.getenv("TWILIO_SID", "")
 TWILIO_TOKEN = os.getenv("TWILIO_TOKEN", "")
 
+# Address(es) of a separately deployed frontend allowed to call this API (CORS),
+# e.g. https://blackshoe.vercel.app — comma-separate several. Empty = same origin only.
+FRONTEND_URLS = [u.strip().rstrip("/") for u in os.getenv("FRONTEND_URL", "").split(",") if u.strip()]
+
 HTTP_TIMEOUT = 6.0
 USER_AGENT = "lead-finder-demo/0.1"
 

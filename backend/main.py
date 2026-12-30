@@ -7,6 +7,7 @@ import json
 import threading
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -16,6 +17,10 @@ from utils.pipeline import run
 from utils.sinks import CsvSink
 
 app = FastAPI(title="Lead Finder")
+
+if config.FRONTEND_URLS:
+    app.add_middleware(CORSMiddleware, allow_origins=config.FRONTEND_URLS,
+                       allow_methods=["GET"], allow_headers=["*"])
 
 # React UI (frontend/), once built with `npm run build`, is served at /ui.
 _UI_DIST = config.BASE_DIR.parent / "frontend" / "dist"
