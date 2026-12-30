@@ -3,9 +3,9 @@ import json
 import re
 
 import duckdb
-import httpx
 
 from core import config
+from utils.geocode import city_bbox
 
 
 def _slug(text: str) -> str:
@@ -13,23 +13,12 @@ def _slug(text: str) -> str:
 
 
 def geocode_city(city: str) -> dict:
-    """City name -> bounding box, via OpenStreetMap Nominatim (cached on disk)."""
+    """City name -> bounding box (cached on disk). See utils/geocode.py."""
     config.CACHE_DIR.mkdir(parents=True, exist_ok=True)
     path = config.CACHE_DIR / f"geo_{_slug(city)}.json"
     if path.exists():
         return json.loads(path.read_text())
-    r = httpx.get(
-        "https://nominatim.openstreetmap.org/search",
-        params={"q": city, "format": "json", "limit": 1, "countrycodes": "us"},
-        headers={"User-Agent": config.USER_AGENT},
-        timeout=15,
-    )
-    r.raise_for_status()
-    hits = r.json()
-    if not hits:
-        raise ValueError(f"City not found: {city}")
-    s, n, w, e = map(float, hits[0]["boundingbox"])
-    geo = {"name": hits[0]["display_name"], "xmin": w, "xmax": e, "ymin": s, "ymax": n}
+    geo = city_bbox(city)
     path.write_text(json.dumps(geo))
     return geo
 

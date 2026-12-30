@@ -58,7 +58,7 @@ Command-line version (from `backend/`): `.venv\Scripts\python.exe -m utils.pipel
 
 | Step | How |
 |---|---|
-| 1. Search trade + city | [Overture Maps](https://docs.overturemaps.org/) places (free, open data) read with DuckDB. Keeps open businesses that have a phone and confidence ≥ 0.6. |
+| 1. Search trade + city | The city's map area comes from OpenStreetMap (exact boundary). When OpenStreetMap refuses the request, as it often does on shared cloud servers like Render, the bundled US Census city list (`backend/utils/us_places.csv.gz`) is used instead. Then [Overture Maps](https://docs.overturemaps.org/) places (free, open data) are read with DuckDB, keeping open businesses that have a phone and confidence ≥ 0.6. |
 | 2. Already in the sheet? | Each business is matched on Overture ID, phone (E.164), own website domain, and name + city. A match on **any** one means skip. `data/seen.csv` remembers every business checked, rejected ones included, so each run brings new ones. |
 | 3. Suitable? | Kept if: no website; only a Facebook/Yelp/Wix page; site down; domain not working; no HTTPS; not mobile-friendly; © older than 5 years; or very thin content. Rejected if the site looks modern. |
 | 4. Phone check | The format is checked first (libphonenumber). Then the business is looked up on the live map listing via **Serper** or **Google Places**. Same number → `Verified`. Different number → the listing's number is used and marked `Needs check`. Permanently closed → dropped. If the listing shows a different website, that site is judged instead. Optional **Twilio Lookup** confirms the line is real (~$0.008 each). |
